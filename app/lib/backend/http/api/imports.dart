@@ -12,7 +12,8 @@ enum ImportJobStatus {
   pending,
   processing,
   completed,
-  failed;
+  failed,
+  cancelled;
 
   static ImportJobStatus fromString(String status) {
     switch (status) {
@@ -24,6 +25,8 @@ enum ImportJobStatus {
         return ImportJobStatus.completed;
       case 'failed':
         return ImportJobStatus.failed;
+      case 'cancelled':
+        return ImportJobStatus.cancelled;
       default:
         return ImportJobStatus.pending;
     }
@@ -246,6 +249,25 @@ Future<List<ImportJobResponse>> getImportJobs({int limit = 50}) async {
   } catch (e) {
     Logger.debug('Error getting import jobs: $e');
     return [];
+  }
+}
+
+/// Cancel a pending or processing import job. Conversations already imported stay.
+/// Returns the confirmed job, or null when cancellation was not confirmed.
+Future<ImportJobResponse?> cancelImportJob(String jobId) async {
+  try {
+    final response = await makeApiCall(
+      url: '${Env.apiBaseUrl}v1/import/jobs/$jobId/cancel',
+      headers: {},
+      method: 'POST',
+      body: '',
+    );
+    if (response == null || response.statusCode != 200) return null;
+    final job = ImportJobResponse.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    return job.jobId == jobId && job.status == ImportJobStatus.cancelled ? job : null;
+  } catch (e) {
+    Logger.debug('Error cancelling import job: $e');
+    return null;
   }
 }
 
